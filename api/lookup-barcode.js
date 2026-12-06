@@ -177,6 +177,23 @@ function chooseSupplement(cands) {
   out.warnings = [];
   return out;
 }
+// Added sugar is often missing from the record that wins. Fill it only when the answer is solid:
+// another database that agrees on this product's calories carries it (scaled to this serving), or
+// the product has 0 g total sugar, so it cannot have added sugar. Otherwise it stays null (unknown).
+function fillAddedSugar(r, cands) {
+  if (!r || (r.addedSugar !== null && r.addedSugar !== undefined)) return r;
+  const p100 = calPer100(r), myG = r.servingWeightG || 100;
+  const other = (cands || []).filter(function (c) {
+    return c && c !== r && c.source !== r.source && c.addedSugar !== null && c.addedSugar !== undefined && close(calPer100(c), p100);
+  })[0];
+  if (other) {
+    r.addedSugar = Math.round((other.addedSugar * 100 / (other.servingWeightG || 100)) * myG / 100 * 10) / 10;
+    r.addedSugarFrom = other.source;
+    return r;
+  }
+  if (r.totalSugar === 0) { r.addedSugar = 0; r.addedSugarFrom = 'no_total_sugar'; }
+  return r;
+}
 function finish2(pick, confidence, all) {
   const out = Object.assign({}, pick);
   delete out.verifiedByMember;
@@ -235,6 +252,10 @@ module.exports = async function handler(req, res) {
       kind === 'supplement' ? require('../lib/dsld.js').lookupByUpc(variants).catch(function () { return null; }) : null,
     ]);
     let result = kind === 'supplement' ? chooseSupplement(settled) : choose(settled);
+    if (result && kind !== 'supplement') {
+      // choose() returns a copy, so match the original candidate by source.
+      fillAddedSugar(result, settled.filter(function (c) { return c && c.source !== result.source; }));
+    }
     if (!result) {
       // Last resort: Edamam's closest-match list. It may be a similar product, so it is labelled approximate.
       const loose = await tryEdamam(variants, true).catch(function () { return null; });
@@ -347,6 +368,7 @@ async function tryEdamam(variants, allowHints) {
         // sugar , Edamam exposes it under this separate nutrient key when the brand submitted
         // it, so it gets its own scale() call rather than being folded into SUGAR.
         addedSugar: scale(nutrients['SUGAR.added']),
+        totalSugar: scale(nutrients.SUGAR),
       };
     } catch (innerErr) {
       console.error('Edamam attempt threw for', code, ':', innerErr);
@@ -421,6 +443,7 @@ async function tryOpenFoodFacts(variants) {
         // Sparse but present on some products , OFF's separate "added sugars" field (distinct
         // from total sugars_100g), scaled to serving like everything else here.
         addedSugar: num(n['added-sugars_100g']),
+        totalSugar: num(n.sugars_100g),
       };
     } catch (innerErr) {
       console.error('Open Food Facts attempt threw for', code, ':', innerErr);
@@ -455,6 +478,7 @@ var FDC_NUTRIENT_NUMBERS = {
   b12: '418',       // Vitamin B-12 (mcg)
   zinc: '309',      // Zinc, Zn (mg)
   addedSugar: '539', // Sugars, added (g) , distinct from total sugars (269)
+  totalSugar: '269', // Sugars, total (g) , only used to fill added sugar as 0 when a product has no sugar at all
 };
 
 async function tryFDC(variants) {
@@ -529,6 +553,7 @@ async function tryFDC(variants) {
         b12: num('b12'),
         zinc: num('zinc'),
         addedSugar: num('addedSugar'),
+        totalSugar: num('totalSugar'),
       };
     } catch (innerErr) {
       console.error('FDC attempt threw for', code, ':', innerErr);

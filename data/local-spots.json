@@ -427,6 +427,16 @@
     "brunos neptune",
     "neptune city"
    ]
+  },
+  "Zachary's": {
+   "aliases": [
+    "zacharys",
+    "zachary",
+    "zacharys pizza",
+    "zachary's pizza",
+    "zacharys west long branch",
+    "west long branch"
+   ]
   }
  },
  "items": [
@@ -51264,6 +51274,60 @@
     "potassium": 95.0,
     "calcium": 84.48,
     "vitA": 77.88
+   }
+  },
+  {
+   "spot": "Zachary's",
+   "name": "Fig Pizza (fig, arugula, red onion, feta)",
+   "servingName": "1 large slice",
+   "servingGrams": 141,
+   "cal": 356,
+   "p": 13.5,
+   "c": 44.4,
+   "f": 14.0,
+   "fiber": 1.9,
+   "sodium": 630,
+   "addedSugar": 6.5,
+   "m": {
+    "iron": 1.95,
+    "calcium": 224.2,
+    "potassium": 108.6,
+    "magnesium": 13.0,
+    "folate": 74.7,
+    "selenium": 19.06,
+    "vitE": 0.42,
+    "vitK": 12.7,
+    "vitA": 74.52,
+    "b12": 0.81,
+    "zinc": 1.1,
+    "vitC": 0.74
+   }
+  },
+  {
+   "spot": "Zachary's",
+   "name": "Fig Pizza, whole large pie (fig, arugula, red onion, feta)",
+   "servingName": "1 large pie (8 slices)",
+   "servingGrams": 1128,
+   "cal": 2851,
+   "p": 108.2,
+   "c": 355.3,
+   "f": 111.8,
+   "fiber": 14.8,
+   "sodium": 5041,
+   "addedSugar": 52.4,
+   "m": {
+    "iron": 15.6,
+    "calcium": 1793.6,
+    "potassium": 868.8,
+    "magnesium": 104.0,
+    "folate": 597.6,
+    "selenium": 152.48,
+    "vitE": 3.36,
+    "vitK": 101.6,
+    "vitA": 596.16,
+    "b12": 6.51,
+    "zinc": 8.82,
+    "vitC": 5.92
    }
   }
  ]

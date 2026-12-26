@@ -5,6 +5,10 @@
 // front end computes them from its database so numbers stay consistent with everything else
 // the user logs.
 //
+// Accuracy notes (v7): an NIH test of four photo apps on 102 weighed meals found they missed about a third of the calories,
+//   mostly fat (about 30 g a meal), and missed most on high-fat meals (Charles, Hengist et al., NUTRITION 2026 conference
+//   abstract, preliminary). So v7 adds a hidden-fat audit to the prompt, tells the model not to shrink portions when unsure,
+//   and asks the member about cooking fat whenever a cooked food has no fat item, instead of silently logging zero.
 // Accuracy notes (v6): a fresh photo is read THREE times in parallel and the per-food median is used, so one wild read cannot move
 //   a number. A food seen by all reads keeps its confidence, one seen by two is capped at medium, one seen by a single read is low
 //   (and dropped when it is small). Each portion is then checked against a plausible ceiling for its type (a serving of oil, cheese,
@@ -66,6 +70,11 @@ const PROMPT = [
   '- Add visible or very likely cooking fats, butter, dressings and sauces as their own items with realistic amounts (1 tsp oil is 5 g, 1 tbsp is 14 g, a drizzle of dressing 15 to 30 g). Fried or glossy foods almost always carry oil.',
   '- Include drinks only when they contain calories (juice, milk, soda, coffee with cream or sugar, smoothies). Skip plain water, plates, utensils, napkins and garnishes under 5 g.',
   '- If the member wrote a note, trust it over your guess for ingredients, cooking method and weights it states.',
+  '',
+  'HIDDEN FAT AUDIT (photo estimates most often miss fat, so check this every time):',
+  '- For each cooked food, decide whether oil, butter or another fat was likely used even if you cannot see it: pan fried, sauteed, stir fried, roasted vegetables, fried rice, scrambled eggs, grilled meat brushed with oil, restaurant or takeout food. If likely and not already listed, add the fat as its own item (restaurant or takeout plates usually carry 1 to 2 tbsp of oil, home cooking about 1 to 2 tsp per portion) and give it low confidence.',
+  '- Count fat inside foods by picking the right database name: marbled or fattier cuts (ribeye, 80% lean ground beef, chicken thigh with skin), cheese melted into a dish, cream sauces, dressing already tossed into a salad.',
+  '- Do not shrink a portion to be safe. When torn between two plausible sizes, pick the larger one; photo estimates run low far more often than high.',
   '',
   'Respond with ONLY a JSON object, no other text, no markdown fences:',
   '{',
@@ -407,6 +416,15 @@ module.exports = async function handler(req, res) {
       q: q && typeof q.q === 'string' ? q.q.trim().slice(0, 120) : '',
       options: Array.isArray(q && q.options) ? q.options.filter((o) => typeof o === 'string' && o.trim()).slice(0, 4).map((o) => o.trim().slice(0, 40)) : [],
     })).filter((q) => q.q && q.options.length >= 2);
+    // Hidden fat: a cooked food with no fat item and no fat question means fat would silently log as zero. Ask instead.
+    const FAT = /\b(oil|butter|ghee|lard|mayo|mayonnaise|margarine|dressing|aioli|cream sauce|alfredo)\b/i;
+    const COOKED = /fried|saute|sauté|roast|pan|stir|grill|sear|scrambl|omelet|omelette|curry|fajita|hash|takeout|restaurant|teriyaki|lo mein|fried rice/i;
+    const hasFat = foods.some((f) => FAT.test(f.name));
+    const asksFat = questions.some((x) => /oil|butter|fat|cook/i.test(x.q));
+    if (!hasFat && !asksFat && foods.some((f) => COOKED.test(f.name)) && !/oil|butter|no fat|dry/i.test(hint)) {
+      questions.unshift({ q: 'Was oil or butter used to cook it?', options: ['None', 'About 1 tsp', 'About 1 tbsp', '2 tbsp or more'] });
+      questions.splice(3);
+    }
     const totalG = foods.reduce((s, f) => s + f.grams, 0);
     if (totalG > 2500) note = (note ? note + ' ' : '') + 'That is a very large total. Check the grams.';
 
@@ -422,7 +440,7 @@ module.exports = async function handler(req, res) {
       foods,
       note,
       questions,
-      version: 6,
+      version: 7,
       reads: good.length,
     });
   } catch (err) {
